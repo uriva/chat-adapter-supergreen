@@ -354,4 +354,56 @@ describe("SupergreenAdapter Chat SDK integration", () => {
     expect(lifecycleEvents).toHaveLength(1);
     expect(lifecycleEvents[0].event).toBe("disconnected");
   });
+
+  it("ignores fromMe deletes alongside messages, edits, and reactions when ignoreFromMe is true", async () => {
+    const adapter = createSupergreenAdapter({
+      token: SECRET_TOKEN,
+      ignoreFromMe: true,
+    });
+    const chat = new Chat({
+      userName: "sgbot",
+      adapters: { supergreen: adapter },
+      state: createMemoryState(),
+      logger: "silent",
+    });
+
+    const deletedEvents: MessageDeletedEvent[] = [];
+    chat.onMessageDeleted(async (event) => {
+      deletedEvents.push(event);
+    });
+
+    const tracker = createWaitUntilTracker();
+    const send = async (payload: SupergreenWebhookUpdate) => {
+      const req = await createSignedRequest(payload);
+      await chat.webhooks.supergreen(req, { waitUntil: tracker.waitUntil });
+      await tracker.waitForAll();
+    };
+
+    await send({
+      event: "delete",
+      network: "whatsapp",
+      phoneNumber: "15551234567",
+      messageId: "wa_self_del",
+      fromMe: true,
+      chat: { id: "972509876543@c.us" },
+      author: { id: "15551234567@c.us" },
+      text: "",
+      time: 1700000060000,
+    });
+    expect(deletedEvents).toHaveLength(0);
+
+    await send({
+      event: "delete",
+      network: "whatsapp",
+      phoneNumber: "15551234567",
+      messageId: "wa_other_del",
+      fromMe: false,
+      chat: { id: "972509876543@c.us" },
+      author: { id: "972509876543@c.us" },
+      text: "",
+      time: 1700000061000,
+    });
+    expect(deletedEvents).toHaveLength(1);
+    expect(deletedEvents[0].messageId).toBe("wa_other_del");
+  });
 });

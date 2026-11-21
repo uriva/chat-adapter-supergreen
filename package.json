@@ -1,6 +1,6 @@
 {
   "name": "chat-adapter-supergreen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Supergreen adapter for Chat SDK — serverless WhatsApp (personal & groups) and Telegram messaging over signed webhooks",
   "type": "module",
   "main": "./dist/index.js",
@@ -26,7 +26,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "chat": "^4.0.0"
+    "chat": "^4.45.0"
   },
   "dependencies": {
     "@chat-adapter/shared": "^4.45.0"

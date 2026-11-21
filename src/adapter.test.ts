@@ -499,5 +499,51 @@ describe("SupergreenAdapter", () => {
         "remote-image-bytes",
       );
     });
+
+    it("detects native WhatsApp @<accountNumber> mentions without breaking userName fallback", () => {
+      const adapter = new SupergreenAdapter({
+        token: "sg_token",
+        fromNumber: "15551234567",
+      });
+
+      const base: SupergreenMessageWebhook = {
+        event: "message",
+        network: "whatsapp",
+        phoneNumber: "15551234567",
+        messageId: "m_mention",
+        fromMe: false,
+        chat: { id: "120363123456789012@g.us" },
+        author: { id: "972509876543@c.us", username: "Alice" },
+        text: "Hey @15551234567, what's up?",
+        time: 1700000000000,
+      };
+
+      expect(adapter.parseMessage(base).isMention).toBe(true);
+      expect(
+        adapter.parseMessage({ ...base, text: "@15551234567 hi" }).isMention,
+      ).toBe(true);
+      expect(
+        adapter.parseMessage({ ...base, text: "Hey @155512345670" }).isMention,
+      ).toBeUndefined();
+      expect(
+        adapter.parseMessage({ ...base, text: "Hey @mybot" }).isMention,
+      ).toBeUndefined();
+      expect(
+        adapter.parseMessage({
+          ...base,
+          network: "telegram",
+          text: "@15551234567 hi",
+        }).isMention,
+      ).toBeUndefined();
+
+      const ignoreFromMeAdapter = new SupergreenAdapter({
+        token: "sg_token",
+        fromNumber: "15551234567",
+        ignoreFromMe: true,
+      });
+      expect(
+        ignoreFromMeAdapter.parseMessage({ ...base, fromMe: true }).isMention,
+      ).toBeUndefined();
+    });
   });
 });

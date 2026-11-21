@@ -104,6 +104,21 @@ const inferMimeType = (filename?: string): string => {
 const normalizePhoneDigits = (value: string): string =>
   value.replace(/[^\d]/g, "");
 
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const isWhatsAppNumberMention = (
+  text: string,
+  accountNumber: string,
+): boolean => {
+  const digits = normalizePhoneDigits(accountNumber);
+  if (!digits) return false;
+  const pattern = new RegExp(
+    `(?:^|[\\s(])@${escapeRegExp(digits)}(?=$|[\\s.,!?:;)])`,
+  );
+  return pattern.test(text);
+};
+
 const normalizeWhatsAppChatId = (userId: string): string => {
   const trimmed = userId.trim();
   if (trimmed.includes("@")) return trimmed;
@@ -370,6 +385,9 @@ export class SupergreenAdapter
       }
 
       case "delete": {
+        if (this.ignoreFromMe && update.fromMe) {
+          break;
+        }
         this.chat.processMessageDeleted(
           {
             adapter: this,
@@ -999,11 +1017,19 @@ export class SupergreenAdapter
         ? update.attachments
         : [];
     const attachments = rawAttachments.map((att) => this.mapAttachment(att));
+    const { accountNumber } = this.decodeThreadId(threadId);
+    const isMention =
+      !isBotEcho &&
+      update.network === "whatsapp" &&
+      isWhatsAppNumberMention(update.text ?? "", accountNumber)
+        ? true
+        : undefined;
 
     return new Message({
       id: messageId,
       threadId,
       ...this.converter.parseIncoming(update.text ?? ""),
+      ...(isMention ? { isMention } : {}),
       raw: update,
       author: this.buildAuthor(
         update.author.id,
